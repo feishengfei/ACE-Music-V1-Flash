@@ -1,177 +1,127 @@
-<p align="center"><img src="docs/images/flash-logo.jpg" alt="ACE Music v1 Flash" width="160"></p>
-<h1 align="center">ACE Music V1 Flash</h1>
-<h3 align="center">Loop Is All You Need for SOTA Music Generation</h3>
-<p align="center">
-    <a href="https://acemusic.ai"><img src="https://img.shields.io/badge/ACE%20Music-acemusic.ai-111111" alt="ACE Music"></a>
-    <a href="https://huggingface.co/ACE-Music/ACE-Music-V1-Flash"><img src="https://img.shields.io/badge/Hugging%20Face-model-FFD21E?logo=huggingface&logoColor=black" alt="Hugging Face"></a>
-    <a href="https://huggingface.co/spaces/ACE-Music/ACE-Music-V1-Flash"><img src="https://img.shields.io/badge/Hugging%20Face-Space-FFD21E?logo=huggingface&logoColor=black" alt="Hugging Face Space"></a>
-    <a href="https://modelscope.cn/models/acemusic/ACE-Music-V1-Flash"><img src="https://img.shields.io/badge/ModelScope-model-624AFF?logo=modelscope&logoColor=white" alt="ModelScope"></a>
-    <a href="https://acemusic.ai/acemusic-v1-flash/"><img src="https://img.shields.io/badge/Project-page-2EA44F" alt="Project page"></a>
-    <a href="https://discord.gg/PeWDxrkdj7"><img src="https://img.shields.io/badge/Discord-join-5865F2?logo=discord&logoColor=white" alt="Discord"></a>
-</p>
+# mlx‑ace‑cli 包装工具 (基于 ACE‑Music‑V1‑Flash)
+> 本仓库基于开源项目 **ACE‑Music‑V1‑Flash**，增加 `mlx_ace_music_cli.py` YAML驱动包装脚本；可读取YAML配置文件批量生成歌曲，输出 wav + 320kbps CBR mp3，适配Apple Silicon(M系列)本地推理。
 
-English · [简体中文](docs/i18n/zh/README.md) · [日本語](docs/i18n/ja/README.md) · [한국어](docs/i18n/ko/README.md)
+## 项目说明
+ACE‑Music‑V1‑Flash：本地端到端音乐生成，支持带歌词演唱 / 纯器乐，最高支持10分钟48kHz立体声输出，支持ABC乐谱生成、cover模式。
+本项目新增包装CLI工具特性：
+1. YAML配置驱动，把caption、lyrics、maxduration统一写在yaml，无需长命令行传参
+2. 硬编码固定参数：`SEED=7`、`BITS=8`；不允许yaml/cli修改
+3. 透传原生参数：`--quiet` / `--abc` / `--score` / `--whole‑song`
+4. 自动备份元信息：原始yaml、caption文本、lyrics文本
+5. 输出产物：原始wav + 同目录320kbps‑CBR mp3
+6. `DEBUG_FLAG`调试开关：成功生成后自动清理session临时目录，调试模式保留完整session日志
 
-**ACE Music v1 Flash** is the edition of ACE Music v1 trained specifically for local inference; ACE Music v1 is ranked first on [AA](https://artificialanalysis.ai/music/leaderboard/vocals). Flash combines fast inference with the highest scores for song quality and prompt adherence among the open-weight models we compared on [WSB](https://huggingface.co/datasets/m-a-p/WildSongBench) and [ASB](docs/RESULTS.md#ace-song-bench-asb). It is built on [Qwen3.5 2B](https://huggingface.co/Qwen/Qwen3.5-2B-Base) modified into a [**looped transformer**](https://arxiv.org/abs/2610.23036), and it streams whole songs on your own machine faster than they play. Open source, free, local first. If you would rather not install anything, try it online at [acemusic.ai](https://acemusic.ai/acemusic-v1-flash/).
+> ⚠️ 本包装脚本**不修改ACE‑Music‑V1‑Flash底层源代码**，通过`subprocess`调用官方`python -m acemusic.generate`入口。
 
-<p align="center">
-  <a href="#install"><b>Install</b></a> ·
-  <a href="#evaluation"><b>Evaluation</b></a> ·
-  <a href="#architecture"><b>Architecture</b></a> ·
-  <a href="#docs"><b>Docs</b></a>
-</p>
-
-<p align="center">
-  <img src="docs/images/overview.png" alt="WildSongBench overall index against time to first audio for eleven systems: Flash is the fastest, and every system except Mureka 9 is both slower and lower" width="56%">
-  <a href="https://artificialanalysis.ai/music/leaderboard/vocals"><img src="docs/images/aa-vocal-leaderboard.png" alt="Artificial Analysis vocal leaderboard, 3 December 2026: the hosted ACE Music v1 is first with Elo 1158" width="41%"></a>
-</p>
-
-<p align="center">
-  <img src="docs/images/app-page.gif" alt="The acemusic page running locally: Compose on the left, the song library in the middle, the current song on the right, and a song playing in the player along the bottom" width="100%">
-</p>
-
-- 🎤 **A whole song from one prompt.** Up to 10 minutes of 48 kHz stereo, sung in 30 languages or instrumental, from a description and optional lyrics.
-- ⚡ **You hear it while it is written.** First audio after 4.4 s on an RTX 5090 and 10.7 s on an M5 Max; a 3 min 40 s song is finished in 55 s.
-- 💻 **Your hardware is enough.** Apple silicon, NVIDIA, AMD, Vulkan or CPU, down to an 8 GB laptop GPU.
-- 🎼 **The score is yours to edit.** Flash can write melody and chords in ABC notation first, follow your changes, and cover a song you give it.
-- 🧰 **One program for every use.** `acemusic` is a desktop app, a web page, a command line, a background service with an HTTP API, and an agent skill.
-
-## Install
-
-**Download the app.** The [latest release](https://github.com/ACE-Music/ACE-Music-V1-Flash/releases/latest) has installers: `.dmg` for macOS, setup `.exe` or `.msi` for Windows, `.deb`, `.rpm` or `.AppImage` for Linux. The first launch picks the configuration for your GPU and downloads the models. Direct downloads of the newest version: [macOS (Apple silicon)](https://github.com/ACE-Music/ACE-Music-V1-Flash/releases/latest/download/ACE-Music-macOS-arm64.dmg) · [Windows](https://github.com/ACE-Music/ACE-Music-V1-Flash/releases/latest/download/ACE-Music-Windows-x64-setup.exe) · [Linux AppImage](https://github.com/ACE-Music/ACE-Music-V1-Flash/releases/latest/download/ACE-Music-Linux-x86_64.AppImage). The app then updates itself.
-
-**macOS says "ACE Music" is damaged and can't be opened?** The app is not signed by Apple yet. Move it to Applications, run this in Terminal, then open it again:
-
-```sh
-xattr -cr "/Applications/ACE Music.app"
+## 环境准备（Apple Silicon / Miniconda）
+### 1. 创建conda环境
+```bash
+conda create -n acemusic python=3.12
+conda activate acemusic
 ```
 
-**Or install from a terminal.** One line installs the program, its Python environment and the models for your GPU:
-
-```sh
-curl -fsSL https://github.com/ACE-Music/ACE-Music-V1-Flash/releases/latest/download/install.sh | sh    # macOS (Apple silicon), Linux (x86-64)
+### 2. 安装acemusic项目依赖
+参考官方源码安装流程：
+```bash
+# 进入仓库根目录
+cd ACE‑Music‑V1‑Flash
+pip install -e .
 ```
 
-```powershell
-irm https://github.com/ACE-Music/ACE-Music-V1-Flash/releases/latest/download/install.ps1 | iex         # Windows
+### 3. 本包装脚本额外依赖
+```bash
+pip install pyyaml pydub
+brew install ffmpeg
 ```
 
-Then make a song from one of the 200 built-in examples (`acemusic examples` lists them), or from your own description:
+### 4. 模型权重下载
+从 HuggingFace 下载 `ACE‑Music‑V1‑Flash‑8bit` 模型，默认放置路径：`~/mlx/ACE‑Music‑V1‑Flash‑8bit`
+> 可通过 `-M / --models` 参数指定其它本地模型目录。
 
-```sh
-acemusic run --example 009 -o duet.flac
-acemusic run "your description of the song" --lyrics-file lyrics.txt -o song.flac
+## 文件结构
+```
+ACE‑Music‑V1‑Flash/
+├── acemusic/                  # 官方原始源码包
+│   └── generate.py
+├── mlx_ace_music_cli.py       # ✨新增YAML包装CLI脚本
+└── examples/
+    └── demo_song.yaml         # yaml样例文件
 ```
 
-The first run starts a background service. Open http://127.0.0.1:23765 for the page: it plays the song as it arrives, shows its score and keeps every version.
+## YAML配置文件格式示例 `demo_song.yaml`
+```yaml
+title: summer_harbor_pop
+caption: |
+  Upbeat indie pop song with bright guitars and a female vocal, lively summer vibe.
+lyrics: |
+  [verse]
+  Sunlight on the harbor, waves are rolling in
+  [chorus]
+  Sing it loud tonight, let the summer begin
+maxduration: 30
+```
+字段说明：
+- `title`：输出文件夹与文件名，不要使用文件系统非法字符
+- `caption`：英文音乐描述，不要混入歌词内容
+- `lyrics`：带段落标签歌词；纯器乐填写空字符串 `""`
+- `maxduration`：生成时长，单位秒，有效范围 `10‑600`
 
-📖 **[Install guide](docs/INSTALL.md)**: what each machine needs (about 13 GB of disk, from 8 GB of GPU memory), every backend and precision, and installing from source.
-
-## Evaluation
-
-<p align="center">
-  <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="docs/images/quality-dark.svg">
-    <img src="docs/images/quality-light.svg" alt="SongBench mean on WildSongBench for ten open-weight models: Flash is highest at 6.582, then YuE2 at 6.494" width="49%">
-  </picture>
-  <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="docs/images/control-dark.svg">
-    <img src="docs/images/control-light.svg" alt="Q3O prompt adherence on WildSongBench for ten open-weight models: Flash is highest at 4.791, then YuE2 at 4.682" width="49%">
-  </picture>
-</p>
-
-<picture>
-  <source media="(prefers-color-scheme: dark)" srcset="docs/images/speed-dark.svg">
-  <img src="docs/images/speed-light.svg" alt="Time to first audio and real-time factor on eleven machines; every one is faster than real time" width="100%">
-</picture>
-
-- **Overall.** On WildSongBench, Flash has the fastest first audio and the highest overall index of any open-weight model: 83.28, averaging the quality and text-alignment indices computed as in the YuE2 paper. Only Mureka 9 scores higher (83.94), and it takes 16 s to start. The inputs are in [Results](docs/RESULTS.md#quality-and-speed-overview).
-- **Quality.** On WildSongBench, the benchmark of the YuE2 paper, Flash has the highest SongBench score of the open-weight models: 6.582, ahead of YuE2 at 6.494.
-- **Control.** Flash also follows its prompt most closely: 4.791 on Q3O, where Qwen3-Omni rates how well each song matches its description. No system in the YuE2 paper's tables, hosted or open, scores higher.
-- **Speed.** Every machine we measured writes a song faster than it plays, from 8 times faster on an RTX 5090 to 1.2 times on a 16 GB Radeon.
-
-[Results](docs/RESULTS.md) has every table, including all rows of the YuE2 paper. [Reproduce the results](docs/REPRODUCE.md) lists the prompts, seeds and scorers.
-
-## Architecture
-
-**The looped transformer.** The language model is Qwen3.5 2B with its 24 layers used as 32, in the prelude–recurrent block–coda layout of [Towards Looped Models Done Right](https://arxiv.org/abs/2610.23036). The middle 8 layers, the recurrent block, run twice per token by default. The same weights support one, two or three passes. Before each pass an input write mixes the prelude's output into the state kept from the previous pass, so the second pass refines the first. Flash gets the depth of a larger model for the weights and memory of a smaller one, which is what lets it run on a laptop.
-
-<picture>
-  <source media="(prefers-color-scheme: dark)" srcset="docs/images/loop-dark.svg">
-  <img src="docs/images/loop-light.svg" alt="One token passes the eight prelude layers, the eight recurrent-block layers twice, and the eight coda layers" width="100%">
-</picture>
-
-<p align="center"><sub>One token (the dot) passes the 8 prelude layers, the 8 recurrent-block layers twice (orange), and the 8 coda layers.</sub></p>
-
-**Passes through the recurrent block.** The default is two passes. The weights were trained at all three depths. The WildSongBench mean is 6.463, 6.484 and 6.509 at one, two and three passes.
-
-<picture>
-  <source media="(prefers-color-scheme: dark)" srcset="docs/images/second-pass-dark.svg">
-  <img src="docs/images/second-pass-light.svg" alt="WildSongBench results with one, two and three passes: SongBench mean 6.463, 6.484 and 6.509; Q3O 4.787, 4.741 and 4.756; SongBench musicality 5.629, 5.658 and 5.677" width="100%">
-</picture>
-
-<p align="center"><sub>Same weights and decoder, 192 prompts with a score, two candidates per prompt. <a href="docs/RESULTS.md#passes-through-the-core">Every metric</a>.</sub></p>
-
-**From a prompt to audio.** Three models run in a chain, and the audio is streamed while the song is still being written:
-
-- **The looped language model** writes a plan, an optional score in ABC notation, then 25 music tokens per second.
-- **DSpark**, a draft model, proposes several tokens at once; the language model keeps the ones it would have sampled.
-- **A 2B DiT and a convolutional decoder** turn tokens into audio one 30.72 s window at a time.
-
-<picture>
-  <source media="(prefers-color-scheme: dark)" srcset="docs/images/pipeline-dark.svg">
-  <img src="docs/images/pipeline-light.svg" alt="Description and lyrics pass the language model, the DiT and the audio decoder; streamed windows overlap" width="100%">
-</picture>
-
-<p align="center"><sub>Orange: the language model and what it writes. Blue: the DiT and the audio decoder. Bottom: streaming windows; light blue is rendered again so each window continues the last.</sub></p>
-
-[How it works](docs/HOW_IT_WORKS.md) has the details.
-
-## Usage
-
-| Command | What it does |
-| --- | --- |
-| `acemusic run DESCRIPTION` | make a song; `--lyrics-file`, `--duration`, `--seed`, `--abc` (write a score first), `--cover SONG_OR_FILE`, `-o FILE` |
-| `acemusic examples` | 200 example prompts in 30 languages; use one with `run --example ID` |
-| `acemusic list` / `show SONG` | the library, and one song's plan, lyrics and score |
-| `acemusic retake SONG --at 30` | keep the first 30 s and write the rest again |
-| `acemusic export SONG -o song.mp3` | save a song as FLAC, MP3 or WAV |
-| `acemusic service start` / `stop` | load the models in the background, or release them |
-| `acemusic profile` | benchmark this computer |
-
-Coding agents can install and drive `acemusic` through the bundled skill, [skills/acemusic](skills/acemusic/SKILL.md):
-
-```sh
-npx skills add ACE-Music/ACE-Music-V1-Flash
+## 使用方法
+### 基础调用（使用默认模型路径）
+```bash
+python mlx_ace_music_cli.py ./examples/demo_song.yaml
 ```
 
-In Claude Code: `/plugin marketplace add ACE-Music/ACE-Music-V1-Flash`, then `/plugin install acemusic@acemusic`. For Gemini: `gemini skills install https://github.com/ACE-Music/ACE-Music-V1-Flash.git --path skills/acemusic`.
+### 指定模型目录，开启whole‑song模式，生成ABC乐谱
+```bash
+python mlx_ace_music_cli.py ./examples/demo_song.yaml \
+  -M ~/my_model/ACE‑Music‑V1‑Flash‑8bit \
+  --abc --whole-song
+```
 
-## Docs
+### 参数说明
+```
+positional arguments:
+  yaml                  输入yaml配置文件路径
 
-| Document | What it covers |
-| --- | --- |
-| [Install and models](docs/INSTALL.md) | every machine and precision, the 8 GB mode, installing from source, where the models go |
-| [Moore Threads GPUs](docs/MUSA.md) | preparing a MUSA environment by hand: PyTorch, vLLM and MATE, and the precisions the card runs |
-| [Command line](docs/CLI.md) and the [command reference](skills/acemusic/references/cli.md) | every command by task, and every option |
-| [App guide](docs/APP.md) and [desktop client](docs/desktop.md) | the page and the desktop app: making, editing and covering songs, the library, settings |
-| [HTTP API](docs/API.md) | every request the service accepts, with examples |
-| [Covers](docs/COVER.md) | covering a song from its transcribed score |
-| [Writing prompts](docs/PROMPTING.md) | how to write the description and lyrics, and the settings that override them |
-| [How it works](docs/HOW_IT_WORKS.md) | the three models, the looped transformer, streaming |
-| [Results](docs/RESULTS.md) and [reproducing them](docs/REPRODUCE.md) | every quality and speed table, the YuE2 paper's rows, prompts, seeds and scorers |
-| [Benchmark your machine](docs/PROFILE.md) | `acemusic profile` and how to read it |
-| [Development](docs/DEVELOPMENT.md) | building from source, the folders, tests and the internal interfaces |
-| [Acknowledgements and third-party code](docs/ACKNOWLEDGEMENTS.md) | the work this model builds on, and the licences of the code it includes |
+options:
+  -h, --help            show this help message and exit
+  -M, --models          本地模型目录路径，默认: ~/mlx/ACE-Music-V1-Flash-8bit
+  --quiet               仅写日志到文件，终端减少模型日志输出
+  --abc                 开启ABC乐谱生成
+  --score PATH          指定ABC乐谱文件，cover模式复用已有乐谱
+  --whole-song          全部token生成完成后一次性渲染，关闭流式分块窗口
+```
 
-## License
+## 输出产物说明
+执行完成后，yaml文件同级目录生成 `{sanitized_title}/` 任务输出目录：
+- `{title}.wav`：ACE原始48kHz立体声wav音频
+- `{title}.mp3`：320kbps CBR mp3成品
+- `{title}.yaml`：输入yaml原始备份
+- `{title}_caption.txt`：caption文本备份
+- `{title}_lyric.txt`：lyrics歌词文本备份
 
-The source code in this repository is licensed under the [Apache License 2.0](LICENSE). The model weights are released under the [ACE Music v1 Flash Community License Agreement](https://huggingface.co/ACE-Music/ACE-Music-V1-Flash/blob/main/LICENSE). Third-party components retain their respective licenses, listed in [Acknowledgements and third-party code](docs/ACKNOWLEDGEMENTS.md).
+> session临时会话目录：
+> - `DEBUG_FLAG = False`（脚本默认）：生成成功自动删除session目录；失败会保留session用于排查报错。
+> - `DEBUG_FLAG = True`：无论成功失败，都保留ACE原始session日志目录，适合调试prompt与生成问题。
+> 修改脚本头部常量切换调试模式：`DEBUG_FLAG = True`
 
-## Citation
+## 底层官方引用信息
+本工具基于开源项目 **ACE‑Music‑V1‑Flash**
+- Project Page: https://acemusic.ai/acemusic-v1-flash/
+- HuggingFace: https://huggingface.co/ACE‑Music/ACE‑Music‑V1‑Flash
+- Github: https://github.com/ACE‑Music/ACE‑Music‑V1‑Flash
 
-If Flash is useful in your work, please cite it:
+> 模型权重使用 [ACE Music v1 Flash Community License Agreement](https://huggingface.co/ACE-Music/ACE-Music-V1-Flash/blob/main/LICENSE)。
+> 源代码仓库使用 Apache‑2.0 License。
 
+## 常见问题
+1. **ffmpeg相关报错**：确认执行过 `brew install ffmpeg`；conda环境pydub依赖系统ffmpeg。
+2. **模型找不到**：检查模型路径，或使用 `-M` 参数显式传入模型目录。
+3. **生成失败**：设置脚本内 `DEBUG_FLAG=True`，保留session目录，查看session内部日志定位报错。
+4. Apple Silicon内存不足：使用官方8bit权重，关闭其它大内存占用程序。
+
+## Citation（保留官方引用）
 ```BibTeX
 @misc{acemusic2026flash,
 	title={ACE Music v1 Flash: Loop Is All You Need for SOTA Music Generation},
@@ -181,5 +131,3 @@ If Flash is useful in your work, please cite it:
 	note={GitHub repository}
 }
 ```
-
-Flash builds on looped transformers, Qwen3.5, DSpark, YuE2, εar-VAE2, SheetSage2, ACE-Step 1.5 and others: see [Acknowledgements and third-party code](docs/ACKNOWLEDGEMENTS.md).
